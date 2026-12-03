@@ -2,6 +2,7 @@
 import { DT } from './config.js';
 import { World, fingerprint } from './sim/world.js';
 import { View } from './render/scene.js';
+import { Puppet } from './render/puppet.js';
 import { FollowCam } from './render/camera.js';
 import { FX } from './render/fx.js';
 import { Input } from './input/input.js';
@@ -21,6 +22,7 @@ const view = new View(canvas);
 const cam = new FollowCam(view.camera);
 const input = new Input(canvas);
 const touchUI = setupTouch(input, $('#touch'));
+Net.init(input);
 const hud = new HUD($('#hud'));
 const guide = new Guide($('#guide'), () => input.source, touchUI);
 const ui = $('#ui');
@@ -69,12 +71,14 @@ function settingsScreen(back) {
     <h2>Settings</h2>
     <label class="set"><input type="checkbox" id="sCalm" ${s.calm ? 'checked' : ''}> Calm mode <small>No grain, shake or flashes. Gentler rewinds. Fewer particles.</small></label>
     <label class="set"><input type="checkbox" id="sInv" ${s.invertY ? 'checked' : ''}> Invert camera up/down</label>
+    <label class="set">Graphics <select id="sQ"><option value="auto">Auto</option><option value="high">High (shadows)</option><option value="low">Low (phones)</option></select><small>Takes effect after a reload.</small></label>
     <label class="set">Camera speed <input type="range" id="sSens" min="0.4" max="2" step="0.1" value="${s.sens}"></label>
     <label class="set">Robot humor <input type="range" id="sHum" min="0" max="100" step="10" value="${s.humor ?? 60}"><small>How often CASE-T jokes in Interstellah.</small></label>
     <button class="btn" data-a="reset">Erase save</button>
     <button class="btn primary" data-a="back">Back</button></div>`, () => {
     $('#sCalm').onchange = e => { s.calm = e.target.checked; save(); };
     $('#sInv').onchange = e => { s.invertY = e.target.checked; save(); };
+    $('#sQ').value = s.quality || 'auto'; $('#sQ').onchange = e => { s.quality = e.target.value; save(); };
     $('#sSens').oninput = e => { s.sens = +e.target.value; save(); };
     $('#sHum').oninput = e => { s.humor = +e.target.value; save(); };
     ui.querySelector('[data-a=reset]').onclick = () => { if (ui.querySelector('[data-a=reset]').dataset.sure) { try { localStorage.clear(); } catch (e) {} location.reload(); } else { ui.querySelector('[data-a=reset]').dataset.sure = 1; ui.querySelector('[data-a=reset]').textContent = 'Tap again to erase everything'; } };
@@ -125,7 +129,7 @@ const ctx = {
 async function startLevel(id, seed = (Date.now() >>> 0)) {
   if (!LEVELS[id]) { console.warn('no level', id); id = 'hub'; }
   try { G.level?.dispose?.(); } catch (e) { console.error(e); }
-  view.scene.clear(); view.puppets.clear(); view.heroOutfit = null; view.heroScale = 1;
+  view.scene.clear(); view.scene.userData.recv = false; view.puppets.clear(); view.heroOutfit = null; view.heroScale = 1;
   bus.handlers = {}; G.desat = 0; input.invertControls = false; cam.lockYaw = null;
   const L = new LEVELS[id]();
   const world = new World(seed, L.arena);
@@ -209,7 +213,7 @@ function handleEvents(evs) {
     if (e.type === 'parry') { G.fx.burst(e.x, e.y, e.z, 26, 0xffffff, 8); view.flash = 0.8; hud.toast('Parry!', 0.8); }
     if (e.type === 'block') G.fx.burst(e.x, e.y, e.z, 6, 0x9aa0ad, 3);
     if (e.type === 'ghostTouch') { G.fx.burst(e.x, e.y, e.z, 14, view.ghostRim || 0xe23b2e, 5); view.flash = 0.4; }
-    if (e.type === 'rewind' || e.type === 'restore') { view.flash = Math.max(view.flash, e.type === 'rewind' ? 0.6 : 0.2); G.prev = new Map(); }
+    if (e.type === 'rewind' || e.type === 'restore') { view.flash = Math.max(view.flash, e.type === 'rewind' ? 0.6 : 0.2); if (e.type === 'rewind') view.scratch = 1; G.prev = new Map(); }
   }
   G.level.onEvents?.(evs, ctx);
 }
@@ -242,7 +246,9 @@ function frame(now) {
       const behind = w.enemies().filter(e => (e.x - h.x) * fx + (e.z - h.z) * fz < -0.5 && Math.hypot(e.x - h.x, e.z - h.z) < 6).length;
       const mv = G.level.camMove ? G.level.camMove(h) : { x: h.vx / h.speed, z: h.vz / h.speed };
       cam.update(dtReal, hp, G.paused ? { dx: 0, dy: 0 } : c, mv, behind);
+      view.followShadow(hp.x, hp.z);
     }
+    Puppet.calm = settings().calm;
     view.sync(w, G.prev, Math.min(1, alpha), dtReal);
     G.fx?.update(dtReal);
     G.level.render?.(dtReal, alpha, ctx);

@@ -5,6 +5,22 @@ import { settings } from '../save.js';
 
 const KEYMAP = { Space: BTN.JUMP, KeyJ: BTN.LIGHT, KeyK: BTN.HEAVY, ShiftLeft: BTN.DODGE, ShiftRight: BTN.DODGE, KeyL: BTN.DODGE, KeyE: BTN.TIME, KeyQ: BTN.TIME };
 
+// Turns raw stick + buttons into a sim command (edges, TIME tap vs hold). One per player.
+export class CmdBuilder {
+  constructor() { this.lastBtn = 0; this.holdT = 0; }
+  build(ax, ay, btn, camYaw, invert = false) {
+    const len = Math.hypot(ax, ay); if (len > 1) { ax /= len; ay /= len; }
+    if (invert) { ax = -ax; ay = -ay; }
+    const c = Math.cos(camYaw), s = Math.sin(camYaw);
+    const pressed = btn & ~this.lastBtn, released = ~btn & this.lastBtn;
+    this.lastBtn = btn;
+    let timeTap = false, timeHold = false;
+    if (btn & BTN.TIME) { this.holdT++; if (this.holdT >= 15) timeHold = true; }
+    else { if (released & BTN.TIME && this.holdT < 15) timeTap = true; this.holdT = 0; }
+    return { mx: -ax * c + ay * s, mz: ax * s + ay * c, btn, pressed: pressed & ~BTN.TIME, released, timeTap, timeHold, holdT: this.holdT, ax, ay };
+  }
+}
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -12,7 +28,7 @@ export class Input {
     this.mouseBtn = 0;
     this.camDX = 0; this.camDY = 0;
     this.touch = { ax: 0, ay: 0, btn: 0 };
-    this.lastBtn = 0; this.holdT = 0;
+    this.cb = new CmdBuilder();
     this.source = 'keyboard';           // last used: keyboard | gamepad | touch
     this.override = null;               // debug injection {cmd, ticks}
     this.enabled = true;
@@ -65,15 +81,8 @@ export class Input {
   }
 
   build(ax, ay, btn, camYaw) {
-    const len = Math.hypot(ax, ay); if (len > 1) { ax /= len; ay /= len; }
-    if (this.invertControls) { ax = -ax; ay = -ay; }
-    const c = Math.cos(camYaw), s = Math.sin(camYaw);
-    const pressed = btn & ~this.lastBtn, released = ~btn & this.lastBtn;
-    this.lastBtn = btn;
-    let timeTap = false, timeHold = false;
-    if (btn & BTN.TIME) { this.holdT++; if (this.holdT >= 15) timeHold = true; }
-    else { if (released & BTN.TIME && this.holdT < 15) timeTap = true; this.holdT = 0; }
-    return { mx: -ax * c + ay * s, mz: ax * s + ay * c, btn, pressed: pressed & ~BTN.TIME, released, timeTap, timeHold, holdT: this.holdT };
+    if (this.remote0) { ax += this.remote0.ax || 0; ay += this.remote0.ay || 0; btn |= this.remote0.btn || 0; if (this.remote0.cx) { this.camDX += this.remote0.cx; this.remote0.cx = 0; } }
+    return this.cb.build(ax, ay, btn, camYaw, this.invertControls);
   }
 
   takeCam() {

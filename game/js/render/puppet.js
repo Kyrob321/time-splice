@@ -73,11 +73,16 @@ export class Puppet {
     const a = 1 - Math.pow(1 - snap, dtReal * 60);
     for (const k in t) this.cur[k] = (this.cur[k] ?? t[k]) + (t[k] - (this.cur[k] ?? t[k])) * a;
     const c = this.cur;
+    // stop-motion boil: tiny pose jitter re-rolled 12 times a second, like hand-moved paper
+    const stepT = Math.floor(performance.now() / 83);
+    if (stepT !== this.boilT && !Puppet.calm) { this.boilT = stepT; this.boil = [Math.random() - .5, Math.random() - .5, Math.random() - .5]; }
+    const b = this.boil || [0, 0, 0], j = 0.035;
+    this.root.position.y += b[2] * 0.012;
     this.body.rotation.set(c.lean || 0, c.twist || 0, c.roll || 0);
     this.body.position.y = 0.95 - (c.drop || 0);
-    this.head.rotation.x = c.head || 0;
-    this.lSh.rotation.set(c.lSh || 0, 0, -(c.lShZ || 0)); this.lEl.rotation.x = c.lEl || 0;
-    this.rSh.rotation.set(c.rSh || 0, 0, c.rShZ || 0); this.rEl.rotation.x = c.rEl || 0;
+    this.head.rotation.x = (c.head || 0) + b[2] * j; this.head.rotation.z = b[0] * j;
+    this.lSh.rotation.set((c.lSh || 0) + b[0] * j, 0, -(c.lShZ || 0)); this.lEl.rotation.x = c.lEl || 0;
+    this.rSh.rotation.set((c.rSh || 0) + b[1] * j, 0, c.rShZ || 0); this.rEl.rotation.x = c.rEl || 0;
     this.lHip.rotation.x = c.lHip || 0; this.lKn.rotation.x = c.lKn || 0;
     this.rHip.rotation.x = c.rHip || 0; this.rKn.rotation.x = c.rKn || 0;
   }
