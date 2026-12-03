@@ -175,6 +175,7 @@ function complete(r) {
 // ---------- the fixed-step loop ----------
 function simTick(cmds) {
   const w = G.world, L = G.level, h = w.heroes()[0], cmd = cmds[0];
+  w.events = [];
   if (G.recording) G.recording.push(cmd);
   for (let i = 0; i < cmds.length; i++) if (L.filterCmd) cmds[i] = L.filterCmd(cmds[i], i, w) || cmds[i];
   for (const p of w.heroes()) {
@@ -187,7 +188,9 @@ function simTick(cmds) {
   L.tick(w, cmds);
   if (G.world !== w) return; // level swapped worlds
   G.prev = new Map(w.ents.map(e => [e.id, { x: e.x, y: e.y, z: e.z, facing: e.facing }]));
+  const pre = w.events;
   if (L.step) L.step(w, cmds); else w.step(cmds);
+  if (pre.length) w.events = pre.concat(w.events);
   Mods.postTick(w, w.events, ctx);
   L.afterTick(w, w.events);
   const downs = w.events.filter(e => e.type === 'heroDown');
