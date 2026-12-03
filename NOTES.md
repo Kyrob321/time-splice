@@ -2,6 +2,9 @@
 
 Time-bending noir brawler (four parody-film levels: Tenent, Insception, Momento, Interstellah). Plan data lives outside this repo. Engine design: ARCHITECTURE.md.
 
+## Live
+https://kyrob321.github.io/time-splice/ (repo Kyrob321/time-splice; Pages serves the gh-pages branch = game/, publish with tools/deploy.sh).
+
 ## Run
 `python3 tools/devserver.py 8842 game` → http://localhost:8842 (plain ES modules + three.js 0.170 from jsDelivr, no build step).
 
