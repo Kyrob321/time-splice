@@ -23,7 +23,7 @@ button{font:inherit;color:inherit}
 .h-time.slow i{background:#fff}
 .h-time span{position:absolute;right:-44px;top:-5px;font:700 11px var(--mono);color:var(--accent)}
 .h-wave{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:900 20px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;text-shadow:0 2px 0 #000}
-.h-toast{position:absolute;top:32%;left:50%;transform:translate(-50%,-50%) scale(.9);font:900 clamp(30px,6vw,56px)/1 var(--display);text-transform:uppercase;letter-spacing:.04em;opacity:0;transition:opacity .2s,transform .2s;text-shadow:0 3px 0 #000;white-space:nowrap}
+.h-toast{position:absolute;top:32%;left:50%;transform:translate(-50%,-50%) scale(.9);font:900 clamp(30px,6vw,56px)/1 var(--display);text-transform:uppercase;letter-spacing:.04em;opacity:0;transition:opacity .2s,transform .2s;text-shadow:0 3px 0 #000;white-space:normal;text-align:center;width:max-content;max-width:90vw}
 .h-toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .h-arrows i{position:absolute;display:none;width:0;height:0;border-left:22px solid var(--accent);border-top:13px solid transparent;border-bottom:13px solid transparent;filter:drop-shadow(0 0 4px #000)}
 .iconbtn{pointer-events:auto;position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;border:2px solid var(--bone);background:rgba(0,0,0,.5);font:900 16px var(--display);cursor:pointer}
