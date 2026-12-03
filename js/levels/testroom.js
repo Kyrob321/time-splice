@@ -3,13 +3,28 @@ import * as THREE from 'three';
 import { Level } from './level.js';
 import { HERO, DT } from '../config.js';
 import { rndRange, rnd } from '../rng.js';
+import { register } from '../ui/help.js';
+
+const G = () => window.G;
+export const YARD_STEPS = [
+  { prompt: 'Move with {MOVE}.', done: st => st.hero && Math.hypot(st.hero.x - G().startPos.x, st.hero.z - G().startPos.z) > 3 },
+  { prompt: 'Turn the camera with {CAM}. It also follows you on its own.', done: () => G().camTurn > 0.8 },
+  { when: st => st.near, prompt: 'Thugs! Press {LIGHT} three times for a 3-hit combo.', highlight: 'light', done: 'hit', count: 3 },
+  { prompt: '{HEAVY} is a slow smash that breaks blocks and knocks down. Land one.', highlight: 'heavy', done: (st, c) => (c.heavyHit || 0) > 0 },
+  { when: 'enemyWindup', prompt: 'A thug is winding up. Press {DODGE} while moving to dodge, or press it standing still to block.', highlight: 'dodge', done: (st, c) => (c.dodge || 0) + (c.guard || 0) + (c.parry || 0) > 0 },
+  { when: st => st.meter >= 30, prompt: 'Your TIME meter is charged. Tap {TIME} to rewind yourself 1 second. Use it to undo a hit.', highlight: 'time', done: 'rewind' },
+  { prompt: 'Now hold {TIME}. The crowd slows down while the meter drains. You stay fast.', highlight: 'time', done: (st, c) => (c.slow || 0) > 0 },
+  { prompt: "That's everything. Clear the yard!", done: 'cleared' },
+];
+register({ id: 'yard', title: 'Training yard', body: 'A practice yard behind the Projection Booth. Beat two waves of thugs. Each wave start is a checkpoint, and if you go down you restart from it, as many times as you like. The yard teaches the moves every film level uses.' });
 
 const HALF = 15;
 const BOXES = [{ x: -6, z: 4, hx: 0.9, hz: 0.9 }, { x: 7, z: -3, hx: 1.2, hz: 0.7 }, { x: 4, z: 8, hx: 0.7, hz: 0.7 }, { x: -8, z: -7, hx: 1.4, hz: 0.6 }];
 const WAVES = [['runner', 'runner', 'brute'], ['runner', 'runner', 'runner', 'brute', 'runner', 'brute']];
 
 export class TestRoom extends Level {
-  constructor() { super(); this.id = 'testroom'; this.accent = 0xe23b2e; this.arena = { half: HALF, boxes: BOXES }; }
+  constructor() { super(); this.id = 'testroom'; this.accent = 0xe23b2e; this.arena = { half: HALF, boxes: BOXES }; this.guideSteps = YARD_STEPS; this.guideKey = 'yard'; }
+  hudText() { return `Wave ${this.wave + 1} · {n} left`; }
 
   async init(ctx) {
     this.ctx = ctx;
@@ -95,7 +110,7 @@ export class TestRoom extends Level {
         this.waveDelay += 1;
         if (this.waveDelay === 1) this.ctx?.hud.toast('Wave clear!');
         if (this.waveDelay > 90) { this.waveDelay = 0; this.spawnWave(world, this.wave + 1); }
-      } else { this.cleared = true; this.ctx?.events.emit('cleared'); }
+      } else { this.cleared = true; this.ctx?.events.emit('cleared'); this.ctx?.hud.toast('Yard clear!', 2); setTimeout(() => this.ctx?.complete({ title: 'Yard clear', tickets: 100, lines: ['That is the core fight. Every film level builds on it with its own TIME trick.'] }), 1600); }
     }
   }
 

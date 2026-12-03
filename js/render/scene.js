@@ -49,8 +49,8 @@ export class View {
     this.rt.setSize(Math.floor(w * this.pr), Math.floor(h * this.pr));
   }
 
-  setLevelLook({ fog = 0x6d7078, fogDensity = 0.045, accent = 0xe23b2e, bg = 0x50535a } = {}) {
-    this.accent = accent;
+  setLevelLook({ fog = 0x6d7078, fogDensity = 0.045, accent = 0xe23b2e, bg = 0x50535a, enemyRim = 0xcfcac0, ghostRim = accent } = {}) {
+    this.accent = accent; this.enemyRim = enemyRim; this.ghostRim = ghostRim;
     this.scene.background = new THREE.Color(bg);
     this.scene.fog = new THREE.FogExp2(fog, fogDensity * (settings().calm ? 0.6 : 1));
     this.scene.add(new THREE.HemisphereLight(0xb8bcc8, 0x15151a, 0.9));
@@ -65,9 +65,10 @@ export class View {
       seen.add(e.id);
       let p = this.puppets.get(e.id);
       if (!p) {
-        p = e.kind === 'hero'
-          ? new Puppet({ kind: 'hero', rim: this.accent, accent: this.accent })
-          : new Puppet({ kind: e.arch, rim: 0xcfcac0, scale: ARCH[e.arch]?.scale || 1 });
+        const look = e.ext.look || {};
+        if (e.kind === 'hero') p = new Puppet({ kind: 'hero', rim: look.rim ?? (e.player ? 0x4ea8ff : this.accent), accent: look.rim ?? (e.player ? 0x4ea8ff : this.accent), outfit: look.outfit ?? this.heroOutfit, scale: look.scale || this.heroScale || 1 });
+        else if (e.kind === 'ghost') p = new Puppet({ kind: 'hero', rim: look.rim ?? this.ghostRim ?? 0xe23b2e, accent: look.rim ?? this.ghostRim ?? 0xe23b2e, ghost: true, outfit: look.outfit });
+        else p = new Puppet({ kind: look.kind || e.arch, rim: look.rim ?? this.enemyRim ?? 0xcfcac0, scale: look.scale || ARCH[e.arch]?.scale || 1, outfit: look.outfit });
         this.scene.add(p.root); this.scene.add(p.shadow); this.puppets.set(e.id, p);
       }
       const o = prev.get(e.id) || e;
@@ -77,7 +78,8 @@ export class View {
       p.root.rotation.y = (o.facing ?? e.facing) + df * alpha;
       p.shadow.position.set(x, 0.01, z); p.shadow.scale.setScalar(Math.max(0.4, 1 - y * 0.25) * (ARCH[e.arch]?.scale || 1));
       const fade = e.state === 'dead' ? Math.max(0, 1 - Math.max(0, e.stateT - 40) / 50) : 1;
-      p.root.visible = fade > 0.02; p.root.scale.y = (ARCH[e.arch]?.scale || 1) * (0.2 + 0.8 * fade);
+      const sc = e.ext.look?.scale || (e.kind === 'hero' ? this.heroScale || 1 : ARCH[e.arch]?.scale || 1);
+      p.root.visible = fade > 0.02 && !e.ext.hidden; p.root.scale.set(sc, sc * (0.2 + 0.8 * fade), sc);
       p.update(e, dtReal, Math.hypot(e.vx, e.vz));
     }
     for (const [id, p] of this.puppets) if (!seen.has(id)) { this.scene.remove(p.root); this.scene.remove(p.shadow); this.puppets.delete(id); }

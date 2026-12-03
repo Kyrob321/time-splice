@@ -28,16 +28,20 @@ const rimMat = c => { if (!rimMats.has(c)) rimMats.set(c, new THREE.MeshBasicMat
 const accentMats = new Map();
 const accentMat = c => { if (!accentMats.has(c)) accentMats.set(c, new THREE.MeshBasicMaterial({ color: c })); return accentMats.get(c); };
 
+const ghostBlack = new THREE.MeshBasicMaterial({ color: 0x15151a, transparent: true, opacity: 0.45, depthWrite: false });
+let bodyMat = black;
 function part(parent, geo, rim, x = 0, y = 0, z = 0) {
   const pivot = new THREE.Group(); pivot.position.set(x, y, z); parent.add(pivot);
-  const m = new THREE.Mesh(geo, black); pivot.add(m);
+  const m = new THREE.Mesh(geo, bodyMat); pivot.add(m);
   const r = new THREE.Mesh(geo, rimMat(rim)); r.scale.set(1.13, 1.07, 1.0); r.position.z = 0; pivot.add(r);
   return pivot;
 }
 
 export class Puppet {
-  constructor({ rim = 0xe23b2e, accent = rim, kind = 'hero', scale = 1 } = {}) {
+  constructor({ rim = 0xe23b2e, accent = rim, kind = 'hero', scale = 1, ghost = false, outfit = null } = {}) {
+    bodyMat = ghost ? ghostBlack : black;
     this.root = new THREE.Group();
+    this.outfit = outfit;
     this.root.scale.setScalar(scale);
     const body = this.body = new THREE.Group(); body.position.y = 0.95; this.root.add(body);
     const torso = this.torso = part(body, torsoG, rim);
@@ -53,6 +57,8 @@ export class Puppet {
     this.lHip = part(body, limb(0.14, 0.45), rim, -0.1, 0.02); this.lKn = part(this.lHip, limb(0.12, 0.45), rim, 0, -0.43);
     this.rHip = part(body, limb(0.14, 0.45), rim, 0.1, 0.02); this.rKn = part(this.rHip, limb(0.12, 0.45), rim, 0, -0.43);
     part(this.lKn, footG, rim, 0, -0.43); part(this.rKn, footG, rim, 0, -0.43);
+    if (outfit && OUTFITS[outfit]) OUTFITS[outfit](this, rim, accent);
+    bodyMat = black;
     this.cur = {}; this.walk = 0;
     // blob shadow
     const sh = new THREE.Mesh(Puppet.shadowGeo || (Puppet.shadowGeo = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2)), Puppet.shadowMat || (Puppet.shadowMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.45, depthWrite: false })));
@@ -76,6 +82,16 @@ export class Puppet {
     this.rHip.rotation.x = c.rHip || 0; this.rKn.rotation.x = c.rKn || 0;
   }
 }
+
+// Extra cut-out pieces per outfit / enemy look. Levels and styles can add their own: OUTFITS.name = (puppet, rim, accent) => {}
+export const OUTFITS = {
+  coat(p) { const g = ext('coat', s => { s.moveTo(-0.3, 0.6); s.lineTo(0.3, 0.6); s.lineTo(0.36, -0.55); s.lineTo(-0.36, -0.55); }); const m = new THREE.Mesh(g, black); m.position.z = -0.03; p.torso.add(m); },
+  mask(p, rim) { const g = circle(0.09); const m = new THREE.Mesh(g, accentMat(0x9aa0ad)); m.position.set(0, -0.05, 0.03); p.head.add(m); },
+  tophat(p, rim, accent) { const g = ext('tophat', s => { s.moveTo(-0.12, 0.1); s.lineTo(0.12, 0.1); s.lineTo(0.12, 0.42); s.lineTo(-0.12, 0.42); }); p.head.add(new THREE.Mesh(g, black)); const b = new THREE.Mesh(ext('brim', s => { s.moveTo(-0.22, 0.08); s.lineTo(0.22, 0.08); s.lineTo(0.22, 0.13); s.lineTo(-0.22, 0.13); }), accentMat(accent)); p.head.add(b); },
+  cloak(p) { const g = ext('cloak', s => { s.moveTo(-0.32, 0.62); s.lineTo(0.32, 0.62); s.lineTo(0.5, -0.7); s.lineTo(-0.5, -0.7); }); const m = new THREE.Mesh(g, black); m.position.z = -0.05; p.torso.add(m); },
+  suit(p, rim) { const t = new THREE.Mesh(ext('tie', s => { s.moveTo(-0.03, 0.55); s.lineTo(0.03, 0.55); s.lineTo(0.05, 0.2); s.lineTo(0, 0.12); s.lineTo(-0.05, 0.2); }), accentMat(rim)); t.position.z = 0.03; p.torso.add(t); },
+  helmet(p) { const g = circle(0.19); const m = new THREE.Mesh(g, accentMat(0xd8d2c4)); m.scale.set(1, 1, 0.5); m.position.z = -0.01; p.head.add(m); },
+};
 
 // Angles: negative x swings a limb forward (+z). Positive lean = falls back.
 const GUARD = { lSh: -0.35, lEl: -1.7, rSh: -0.25, rEl: -1.8, lShZ: 0.15, rShZ: 0.15 };

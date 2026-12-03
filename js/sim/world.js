@@ -3,6 +3,7 @@ import { HERO, ARCH, AI } from '../config.js';
 import { tickFighter, resolveCombat } from './fighter.js';
 import { tickAI } from './ai.js';
 import { Timeline } from '../time/timeline.js';
+import { tickGhost } from '../time/ghost.js';
 
 export class World {
   constructor(seed = 1, arena = { half: 15, walls: [] }) {
@@ -36,6 +37,7 @@ export class World {
   get(id) { return this.ents.find(e => e.id === id); }
   heroes() { return this.ents.filter(e => e.kind === 'hero'); }
   enemies() { return this.ents.filter(e => e.kind === 'enemy' && e.alive); }
+  ghostsList() { return this.ents.filter(e => e.kind === 'ghost' && e.alive); }
 
   // cmds: array indexed by player number
   step(cmds) {
@@ -44,8 +46,10 @@ export class World {
     for (const e of this.ents) {
       if (!e.alive && e.state !== 'dead') continue;
       if (e.kind === 'hero') tickFighter(this, e, cmds[e.player] || null);
-      else if (e.kind === 'enemy') { tickAI(this, e); tickFighter(this, e, e.aiCmd); }
+      else if (e.kind === 'enemy') { if (!e.ext.scripted) tickAI(this, e); tickFighter(this, e, e.ext.scripted ? e.ext.cmd : e.aiCmd); }
+      else if (e.kind === 'ghost' && e.alive) tickGhost(this, e);
     }
+    if (this.recorder) this.recorder.capture(this);
     resolveCombat(this);
     this.separate();
     // remove fully dead enemies after their fall
@@ -55,7 +59,7 @@ export class World {
 
   // push overlapping fighters apart and keep them in the arena
   separate() {
-    const L = this.ents.filter(e => e.alive && e.state !== 'dead');
+    const L = this.ents.filter(e => e.alive && e.state !== 'dead' && e.kind !== 'ghost' && !e.ext.noCollide);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j];
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.radius + b.radius;
