@@ -1,6 +1,6 @@
 # TIME SPLICE — build notes
 
-Time-bending noir brawler (four parody-film levels: Tenent, Insception, Momento, Interstellah). Plan: claude.ai/artifact/SGzeaPFFEV6qWC64Yg9ufa (data: ../time-fighter-plan/build-plan.json). Engine design: ARCHITECTURE.md.
+Time-bending noir brawler (four parody-film levels: Tenent, Insception, Momento, Interstellah). Plan data lives outside this repo. Engine design: ARCHITECTURE.md.
 
 ## Run
 `python3 tools/devserver.py 8842 game` → http://localhost:8842 (plain ES modules + three.js 0.170 from jsDelivr, no build step).
