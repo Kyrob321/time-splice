@@ -6,10 +6,10 @@ export function setupTouch(input, root) {
     <div class="t-stick" id="tStick"><i></i></div>
     <div class="t-fan">
       <button class="t-btn t-time" data-b="${BTN.TIME}" aria-label="Time">TIME</button>
-      <button class="t-btn t-heavy" data-b="${BTN.HEAVY}" aria-label="Heavy">H</button>
-      <button class="t-btn t-light" data-b="${BTN.LIGHT}" aria-label="Light">L</button>
-      <button class="t-btn t-jump" data-b="${BTN.JUMP}" aria-label="Jump">J</button>
-      <button class="t-btn t-dodge" data-b="${BTN.DODGE}" aria-label="Dodge or block">D</button>
+      <button class="t-btn t-heavy" data-b="${BTN.HEAVY}" aria-label="Heavy or grab">HEAVY<br>GRAB</button>
+      <button class="t-btn t-light" data-b="${BTN.LIGHT}" aria-label="Punch">PUNCH</button>
+      <button class="t-btn t-jump" data-b="${BTN.JUMP}" aria-label="Jump">JUMP</button>
+      <button class="t-btn t-dodge" data-b="${BTN.DODGE}" aria-label="Guard">GUARD</button>
     </div>`;
   const stick = root.querySelector('#tStick'), knob = stick.querySelector('i');
   let stickId = null, sx = 0, sy = 0, camId = null, cx = 0, cy = 0;
