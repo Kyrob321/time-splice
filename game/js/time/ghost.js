@@ -39,6 +39,7 @@ function applyFrame(g, f) {
 // Called by world.step for every ghost, before combat.
 export function tickGhost(world, g) {
   const x = g.ext;
+  if (g.hitstop > 0) { g.hitstop--; return; }
   x.acc += x.speed * world.time.scale;
   while (x.acc >= 1) {
     x.acc -= 1; x.i += x.dir;
