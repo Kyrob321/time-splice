@@ -8,8 +8,9 @@ import { Interstellah } from './interstellah.js';
 import { FinalReel } from './finalreel.js';
 import { Backlot } from './backlot.js';
 import { BONUS } from './bonus.js';
+import { Lab } from './lab.js';
 
-export const LEVELS = { hub: Hub, testroom: TestRoom, tenent: Tenent, insception: Insception, momento: Momento, interstellah: Interstellah, finalreel: FinalReel, backlot: Backlot, ...BONUS };
+export const LEVELS = { lab: Lab, hub: Hub, testroom: TestRoom, tenent: Tenent, insception: Insception, momento: Momento, interstellah: Interstellah, finalreel: FinalReel, backlot: Backlot, ...BONUS };
 
 export const LEVEL_INFO = {
   tenent: { name: 'Tenent', color: 0xe23b2e, tag: 'Forward, then backward' },

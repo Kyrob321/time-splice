@@ -3,9 +3,9 @@
 import { load, save } from '../save.js';
 
 export const GLYPHS = {
-  keyboard: { MOVE: 'W A S D', CAM: 'the mouse (click the game to lock it)', LIGHT: 'J or left click', HEAVY: 'K or right click', DODGE: 'Shift', JUMP: 'Space', TIME: 'E' },
-  gamepad: { MOVE: 'the left stick', CAM: 'the right stick', LIGHT: 'X', HEAVY: 'Y', DODGE: 'B', JUMP: 'A', TIME: 'LB' },
-  touch: { MOVE: 'your left thumb', CAM: 'a drag on the right side', LIGHT: 'L', HEAVY: 'H', DODGE: 'D', JUMP: 'J', TIME: 'TIME' },
+  keyboard: { MOVE: 'W A S D', CAM: 'the mouse (click the game to lock it)', LIGHT: 'J or left click', HEAVY: 'K or right click', DODGE: 'Shift (Guard)', JUMP: 'Space', TIME: 'E' },
+  gamepad: { MOVE: 'the left stick', CAM: 'the right stick', LIGHT: 'X', HEAVY: 'Y', DODGE: 'B (Guard)', JUMP: 'A', TIME: 'LB' },
+  touch: { MOVE: 'your left thumb', CAM: 'a drag on the right side', LIGHT: 'PUNCH', HEAVY: 'HEAVY / GRAB', DODGE: 'GUARD', JUMP: 'JUMP', TIME: 'TIME' },
 };
 export const fill = (txt, src) => txt.replace(/\{(\w+)\}/g, (_, k) => `<b>${(GLYPHS[src] || GLYPHS.keyboard)[k] || k}</b>`);
 

@@ -1,6 +1,7 @@
 // Renderer, noir lighting, the post pass (grain + vignette + contrast), and view sync from the sim.
 import * as THREE from 'three';
 import { Puppet } from './puppet.js';
+import { Mannequin } from './mannequin.js';
 import { ARCH } from '../config.js';
 import { settings } from '../save.js';
 
@@ -71,12 +72,13 @@ export class View {
   sync(world, prev, alpha, dtReal) {
     const seen = new Set();
     for (const e of world.ents) {
-      if (!e.alive) continue;
+      if (!e.alive || e.kind === 'prop') continue;
       seen.add(e.id);
       let p = this.puppets.get(e.id);
       if (!p) {
         const look = e.ext.look || {};
-        if (e.kind === 'hero') p = new Puppet({ kind: 'hero', rim: look.rim ?? (e.player ? 0x4ea8ff : this.accent), accent: look.rim ?? (e.player ? 0x4ea8ff : this.accent), outfit: look.outfit ?? this.heroOutfit, scale: look.scale || this.heroScale || 1 });
+        if (this.mannequins) p = new Mannequin(e.kind === 'hero' ? 'hero' : e.kind === 'ghost' ? 'ghost' : e.arch, { scale: e.kind === 'hero' ? 1 : (ARCH[e.arch]?.scale || 1), ghost: e.kind === 'ghost' });
+        else if (e.kind === 'hero') p = new Puppet({ kind: 'hero', rim: look.rim ?? (e.player ? 0x4ea8ff : this.accent), accent: look.rim ?? (e.player ? 0x4ea8ff : this.accent), outfit: look.outfit ?? this.heroOutfit, scale: look.scale || this.heroScale || 1 });
         else if (e.kind === 'ghost') p = new Puppet({ kind: 'hero', rim: look.rim ?? this.ghostRim ?? 0xe23b2e, accent: look.rim ?? this.ghostRim ?? 0xe23b2e, ghost: true, outfit: look.outfit });
         else p = new Puppet({ kind: look.kind || e.arch, rim: look.rim ?? this.enemyRim ?? 0xcfcac0, scale: look.scale || ARCH[e.arch]?.scale || 1, outfit: look.outfit });
         this.scene.add(p.root); if (!this.high || e.kind === 'ghost') this.scene.add(p.shadow); else p.root.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; o.userData.puppet = true; }); this.puppets.set(e.id, p);
@@ -98,7 +100,8 @@ export class View {
   // follow the hero with the shadow camera; make static scenery receive shadows once
   followShadow(x, z) {
     if (!this.high || !this.key) return;
-    this.key.position.set(x + 6, 12, z - 4); this.key.target.position.set(x, 0, z);
+    if (!this.keyOff) this.keyOff = this.key.position.clone();
+    this.key.position.set(x + this.keyOff.x, this.keyOff.y, z + this.keyOff.z); this.key.target.position.set(x, 0, z);
     if (!this.scene.userData.recv) { this.scene.userData.recv = true; this.scene.traverse(o => { if (o.isMesh && !o.userData.puppet) o.receiveShadow = true; }); }
   }
 
@@ -106,7 +109,7 @@ export class View {
     const s = settings();
     this.scratch = Math.max(0, (this.scratch || 0) - dtReal * 2.2); this.post.material.uniforms.scratch.value = s.calm ? 0 : this.scratch;
     const u = this.post.material.uniforms;
-    u.time.value = (u.time.value + 0.37) % 100; u.grain.value = s.calm ? 0 : 1;
+    u.time.value = (u.time.value + 0.37) % 100; u.grain.value = s.calm || this.noGrain ? 0 : 1; u.vig.value = this.noGrain ? 0.35 : 1;
     this.flash = Math.max(0, this.flash - dtReal * 6); u.flash.value = s.calm ? 0 : this.flash * 0.35;
     this.renderer.setRenderTarget(this.rt); this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null); this.renderer.render(this.postScene, this.postCam);

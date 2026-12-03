@@ -49,13 +49,15 @@ function title() {
   screen(`<div class="ui-panel title">
       <div class="logo"><span>TIME</span><span class="cut">SPLICE</span></div>
       <p class="sub">A noir brawler in four films</p>
-      <button class="btn primary big" data-a="play">${s.started ? 'Continue' : 'Start'}</button>
+      <button class="btn primary big" data-a="lab">Combat lab (new)</button>
+      <button class="btn" data-a="play">${s.started ? 'Continue' : 'Start'} the story</button>
       <button class="btn" data-a="coop">2 players (phones)</button>
       <button class="btn" data-a="help">How to play</button>
       <button class="btn" data-a="settings">Settings</button>
       <p class="tiny">Tickets: ${s.tickets} · Films finished: ${Object.values(s.levels).filter(l => l.done).length}/4</p>
     </div>`, () => {
     ui.querySelector('[data-a=play]').onclick = () => { load().started = true; save(); startLevel('hub'); };
+    ui.querySelector('[data-a=lab]').onclick = () => startLevel('lab');
     ui.querySelector('[data-a=coop]').onclick = () => Net.openLobby(ui, () => title());
     ui.querySelector('[data-a=help]').onclick = () => help(title);
     ui.querySelector('[data-a=settings]').onclick = () => settingsScreen(title);
@@ -129,7 +131,7 @@ const ctx = {
 async function startLevel(id, seed = (Date.now() >>> 0)) {
   if (!LEVELS[id]) { console.warn('no level', id); id = 'hub'; }
   try { G.level?.dispose?.(); } catch (e) { console.error(e); }
-  view.scene.clear(); view.scene.userData.recv = false; view.puppets.clear(); view.heroOutfit = null; view.heroScale = 1;
+  view.scene.clear(); view.scene.userData.recv = false; view.keyOff = null; view.key = null; view.puppets.clear(); view.heroOutfit = null; view.heroScale = 1;
   bus.handlers = {}; G.desat = 0; input.invertControls = false; cam.lockYaw = null;
   const L = new LEVELS[id]();
   const world = new World(seed, L.arena);
