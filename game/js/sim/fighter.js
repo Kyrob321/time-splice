@@ -129,7 +129,7 @@ export function resolveCombat(w) {
     const A = ATTACKS[e.atk];
     const px = e.x + fwdX(e.facing) * A.range, pz = e.z + fwdZ(e.facing) * A.range;
     for (const t of w.ents) {
-      if (!t.alive || t.team === e.team || t.state === 'dead' || e.hit.includes(t.id) || isInvuln(t)) continue;
+      if (!t.alive || t.team === e.team || t.kind === 'ghost' || t.state === 'dead' || e.hit.includes(t.id) || isInvuln(t) || t.ext.noHit) continue;
       if (Math.hypot(t.x - px, t.z - pz) > A.radius + t.radius * 0.7 || Math.abs(t.y - e.y) > 1.6) continue;
       e.hit.push(t.id);
       const dx = t.x - e.x, dz = t.z - e.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d;
@@ -148,7 +148,8 @@ export function resolveCombat(w) {
         }
         w.events.push({ type: 'guardbreak', a: e.id, t: t.id });
       }
-      t.hp = Math.max(0, t.hp - A.dmg);
+      const dmg = A.dmg * (e.ext.dmgMul || 1) * (t.ext.takeMul || 1);
+      t.hp = Math.max(0, t.hp - dmg);
       t.vx = nx * A.kb; t.vz = nz * A.kb;
       if (A.launch || t.hp <= 0) { t.vy = A.launch || 4; t.ground = false; }
       if (t.token) { t.token = false; w.tokens++; }
@@ -156,7 +157,7 @@ export function resolveCombat(w) {
       setState(t, t.hp <= 0 ? 'dead' : A.knockdown ? 'knockdown' : 'hitstun');
       e.hitstop = A.hitstop; t.hitstop = A.hitstop;
       if (e.kind === 'hero') e.meter = Math.min(HERO.timeMax, e.meter + HERO.timeOnHit);
-      w.events.push({ type: 'hit', a: e.id, t: t.id, dmg: A.dmg, heavy: !!A.knockdown, ko: t.hp <= 0, x: t.x, y: t.y + 1.1, z: t.z });
+      w.events.push({ type: 'hit', a: e.id, t: t.id, dmg, ghost: e.kind === 'ghost', heavy: !!A.knockdown, ko: t.hp <= 0, x: t.x, y: t.y + 1.1, z: t.z });
       if (t.hp <= 0) w.events.push({ type: t.kind === 'hero' ? 'heroDown' : 'ko', id: t.id });
     }
   }

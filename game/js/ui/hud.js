@@ -14,11 +14,17 @@ export class HUD {
       <div class="h-wave"></div>
       <div class="h-toast"></div>
       <div class="h-arrows"></div>
+      <div class="h-extra"></div>
+      <div class="h-tix"></div>
       <button class="h-pause iconbtn" aria-label="Pause">II</button>`;
     this.hp = root.querySelector('.h-hp i'); this.tm = root.querySelector('.h-time i'); this.tmBox = root.querySelector('.h-time');
     this.waveEl = root.querySelector('.h-wave'); this.toastEl = root.querySelector('.h-toast'); this.arrows = root.querySelector('.h-arrows');
     this.toastT = 0; this.v = new THREE.Vector3(); this.arrowEls = [];
   }
+  // Level-owned HUD area (top-right under pause). Levels put meters, timers, checklists here.
+  setExtra(html) { const el = this.root.querySelector('.h-extra'); if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+  extraEl() { return this.root.querySelector('.h-extra'); }
+  setTickets(n) { this.root.querySelector('.h-tix').textContent = n == null ? '' : `🎟 ${n}`; }
   toast(msg, t = 1.6) { this.toastEl.textContent = msg; this.toastEl.classList.add('on'); this.toastT = t; }
   update(dt, world, cam, slow) {
     const h = world.heroes()[0];
@@ -29,7 +35,7 @@ export class HUD {
       this.tmBox.classList.toggle('slow', !!slow);
     }
     const n = world.enemies().filter(e => e.state !== 'dead').length;
-    this.waveEl.textContent = this.waveText ? `${this.waveText} · ${n} left` : '';
+    this.waveEl.textContent = this.waveText == null ? '' : this.waveText.includes('{n}') ? this.waveText.replace('{n}', n) : this.waveText;
     if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toastEl.classList.remove('on'); }
     // edge arrows: enemies winding up an attack that you cannot see
     let i = 0;
