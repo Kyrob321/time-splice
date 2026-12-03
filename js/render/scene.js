@@ -12,6 +12,9 @@ export class View {
     this.pr = Math.min(devicePixelRatio, isPhone ? 1.5 : 2);
     this.renderer.setPixelRatio(this.pr);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const q = settings().quality || 'auto';
+    this.high = q === 'high' || (q === 'auto' && !isPhone);
+    if (this.high) { this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
     this.puppets = new Map();
@@ -19,17 +22,22 @@ export class View {
     // post
     this.rt = new THREE.WebGLRenderTarget(4, 4, { samples: isPhone ? 0 : 4 });
     this.post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: this.rt.texture }, time: { value: 0 }, grain: { value: 1 }, vig: { value: 1 }, flash: { value: 0 }, desat: { value: 0 } },
+      uniforms: { tDiffuse: { value: this.rt.texture }, time: { value: 0 }, grain: { value: 1 }, vig: { value: 1 }, flash: { value: 0 }, desat: { value: 0 }, scratch: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, grain, vig, flash, desat; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float time, grain, vig, flash, desat, scratch; varying vec2 vUv;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + time) * 43758.5453); }
         void main(){
-          vec4 c = texture2D(tDiffuse, vUv);
+          vec2 uv = vUv;
+          uv.y += scratch * (h(vec2(floor(time * 3.), 1.)) - .5) * .02;          // gate weave on rewinds
+          vec4 c = texture2D(tDiffuse, uv);
           float l = dot(c.rgb, vec3(.299,.587,.114));
           c.rgb = mix(c.rgb, vec3(l), desat);
           c.rgb = (c.rgb - .5) * 1.12 + .5;                 // contrast
           vec2 d = vUv - .5; c.rgb *= 1. - vig * dot(d, d) * 1.25; // vignette
           c.rgb += (h(vUv * 913.) - .5) * .09 * grain;       // film grain
+          float sx = fract(vUv.x * 7. + floor(time * 9.) * .37);
+          c.rgb += scratch * step(.996, h(vec2(floor(vUv.x * 260.), floor(time * 12.)))) * .55;   // vertical film scratches
+          c.rgb -= scratch * .08 * step(.5, fract(vUv.y * 120. + time * 40.));
           c.rgb = mix(c.rgb, vec3(1.), flash);
           gl_FragColor = vec4(clamp(c.rgb, 0., 1.), 1.);
         }`,
@@ -54,7 +62,9 @@ export class View {
     this.scene.background = new THREE.Color(bg);
     this.scene.fog = new THREE.FogExp2(fog, fogDensity * (settings().calm ? 0.6 : 1));
     this.scene.add(new THREE.HemisphereLight(0xb8bcc8, 0x15151a, 0.9));
-    const key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(6, 12, -4); this.scene.add(key);
+    const key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(6, 12, -4); this.scene.add(key); this.scene.add(key.target);
+    this.key = key;
+    if (this.high) { key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = c.bottom = -14; c.right = c.top = 14; c.near = 1; c.far = 40; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02; }
   }
 
   // sync puppets with sim entities; alpha interpolates prev->cur
@@ -69,7 +79,7 @@ export class View {
         if (e.kind === 'hero') p = new Puppet({ kind: 'hero', rim: look.rim ?? (e.player ? 0x4ea8ff : this.accent), accent: look.rim ?? (e.player ? 0x4ea8ff : this.accent), outfit: look.outfit ?? this.heroOutfit, scale: look.scale || this.heroScale || 1 });
         else if (e.kind === 'ghost') p = new Puppet({ kind: 'hero', rim: look.rim ?? this.ghostRim ?? 0xe23b2e, accent: look.rim ?? this.ghostRim ?? 0xe23b2e, ghost: true, outfit: look.outfit });
         else p = new Puppet({ kind: look.kind || e.arch, rim: look.rim ?? this.enemyRim ?? 0xcfcac0, scale: look.scale || ARCH[e.arch]?.scale || 1, outfit: look.outfit });
-        this.scene.add(p.root); this.scene.add(p.shadow); this.puppets.set(e.id, p);
+        this.scene.add(p.root); if (!this.high || e.kind === 'ghost') this.scene.add(p.shadow); else p.root.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = true; o.userData.puppet = true; }); this.puppets.set(e.id, p);
       }
       const o = prev.get(e.id) || e;
       const x = o.x + (e.x - o.x) * alpha, y = o.y + (e.y - o.y) * alpha, z = o.z + (e.z - o.z) * alpha;
@@ -85,8 +95,16 @@ export class View {
     for (const [id, p] of this.puppets) if (!seen.has(id)) { this.scene.remove(p.root); this.scene.remove(p.shadow); this.puppets.delete(id); }
   }
 
+  // follow the hero with the shadow camera; make static scenery receive shadows once
+  followShadow(x, z) {
+    if (!this.high || !this.key) return;
+    this.key.position.set(x + 6, 12, z - 4); this.key.target.position.set(x, 0, z);
+    if (!this.scene.userData.recv) { this.scene.userData.recv = true; this.scene.traverse(o => { if (o.isMesh && !o.userData.puppet) o.receiveShadow = true; }); }
+  }
+
   render(dtReal) {
     const s = settings();
+    this.scratch = Math.max(0, (this.scratch || 0) - dtReal * 2.2); this.post.material.uniforms.scratch.value = s.calm ? 0 : this.scratch;
     const u = this.post.material.uniforms;
     u.time.value = (u.time.value + 0.37) % 100; u.grain.value = s.calm ? 0 : 1;
     this.flash = Math.max(0, this.flash - dtReal * 6); u.flash.value = s.calm ? 0 : this.flash * 0.35;

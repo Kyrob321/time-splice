@@ -115,3 +115,7 @@ table.ctl thead th{font:500 11px var(--mono);color:var(--mute);text-transform:up
 .shortcuts button[disabled]{opacity:.45;cursor:default}
 .h-extra{pointer-events:none}
 #hud.hub .h-bars{display:none}
+.lobby{width:min(100%,640px)}
+.lobby-row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.qr{background:#fff;padding:8px;min-width:196px;min-height:196px}
+.room{font:900 56px/1 var(--display);letter-spacing:.1em;color:var(--gold)}

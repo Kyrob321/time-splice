@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<title>TIME SPLICE pad</title>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0d0d10;--bone:#e9e4d6;--acc:#e23b2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--bone);font:16px "IBM Plex Mono",monospace;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#top{position:fixed;top:max(8px,env(safe-area-inset-top));left:0;right:0;text-align:center;font:900 22px "Big Shoulders Display",sans-serif;letter-spacing:.12em}
+#top small{display:block;font:500 11px "IBM Plex Mono",monospace;color:#9a978e;letter-spacing:0}
+#stick{position:fixed;left:6%;bottom:12%;width:44vmin;height:44vmin;border:2px solid rgba(233,228,214,.35);border-radius:50%}
+#knob{position:absolute;left:50%;top:50%;width:40%;height:40%;margin:-20% 0 0 -20%;border-radius:50%;background:rgba(233,228,214,.55)}
+#fan{position:fixed;right:5%;bottom:10%;width:52vmin;height:52vmin}
+.b{position:absolute;border-radius:50%;border:3px solid var(--bone);background:transparent;color:var(--bone);font:900 6vmin "Big Shoulders Display",sans-serif;display:grid;place-items:center}
+.b.on{background:var(--bone);color:var(--ink)}
+#L{right:0;bottom:0;width:20vmin;height:20vmin}#H{right:22vmin;bottom:2vmin;width:16vmin;height:16vmin}
+#J{right:2vmin;bottom:22vmin;width:16vmin;height:16vmin}#D{right:40vmin;bottom:0;width:13vmin;height:13vmin}
+#T{right:18vmin;bottom:30vmin;width:24vmin;height:24vmin;border-color:var(--acc);color:var(--acc)}#T.on{background:var(--acc);color:var(--ink)}
+#cam{position:fixed;left:40%;right:40%;top:18%;bottom:40%;border:1px dashed rgba(233,228,214,.2);display:grid;place-items:center;color:#5b5953;font-size:11px}
+@media (orientation:portrait){#rot{display:grid}}
+#rot{display:none;position:fixed;inset:0;background:var(--ink);place-items:center;text-align:center;padding:20px;font:900 28px "Big Shoulders Display",sans-serif;z-index:5}
+</style>
+</head>
+<body>
+<div id="top">CONNECTING…<small>keep this page open</small></div>
+<div id="cam">drag here to turn the camera</div>
+<div id="stick"><div id="knob"></div></div>
+<div id="fan"><div class="b" id="T" data-b="32">TIME</div><div class="b" id="H" data-b="4">H</div><div class="b" id="L" data-b="2">L</div><div class="b" id="J" data-b="1">J</div><div class="b" id="D" data-b="8">D</div></div>
+<div id="rot">Turn your phone sideways</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+let id; try { id = localStorage.getItem('ts-pad-id') || Math.random().toString(36).slice(2); localStorage.setItem('ts-pad-id', id); } catch (e) { id = Math.random().toString(36).slice(2); }
+const st = { ax: 0, ay: 0, btn: 0, cx: 0 }; let q = 0, conn = null, slot = 0;
+const top = document.getElementById('top');
+function say(t, s) { top.innerHTML = t + '<small>' + (s || '') + '</small>'; }
+function connect() {
+  const peer = new Peer();
+  peer.on('open', () => {
+    conn = peer.connect('time-splice-26-' + room, { reliable: false });
+    conn.on('open', () => conn.send({ t: 'hello', id }));
+    conn.on('data', m => { if (m.t === 'welcome') { slot = m.slot; document.documentElement.style.setProperty('--acc', slot === 2 ? '#4ea8ff' : '#e23b2e'); say('PLAYER ' + slot, 'room ' + room + ' · connected'); } if (m.t === 'full') say('ROOM FULL', 'two phones are already in'); });
+    conn.on('close', () => { say('RECONNECTING…'); setTimeout(connect, 1500); });
+  });
+  peer.on('error', e => { say('NO ROOM ' + room, 'check the code on the big screen'); setTimeout(() => { peer.destroy(); connect(); }, 3000); });
+}
+if (!room) say('NO ROOM CODE', 'scan the QR on the big screen'); else connect();
+function send() { if (conn && conn.open) conn.send({ t: 'in', q: ++q, k: { ax: st.ax, ay: st.ay, btn: st.btn, cx: st.cx } }); st.cx = 0; }
+setInterval(send, 33);
+// stick
+const stick = document.getElementById('stick'), knob = document.getElementById('knob'); let sid = null;
+const camEl = document.getElementById('cam'); let cid = null, lx = 0;
+addEventListener('touchstart', e => { for (const t of e.changedTouches) { if (t.target.closest('.b')) continue; if (t.clientX < innerWidth * 0.4 && sid === null) sid = t.identifier; else if (cid === null) { cid = t.identifier; lx = t.clientX; } } moveT(e); }, { passive: false });
+addEventListener('touchmove', moveT, { passive: false });
+function moveT(e) { e.preventDefault(); for (const t of e.changedTouches) {
+  if (t.identifier === sid) { const r = stick.getBoundingClientRect(), R = r.width / 2; let dx = t.clientX - (r.left + R), dy = t.clientY - (r.top + R); const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } knob.style.transform = `translate(${dx}px,${dy}px)`; st.ax = dx / R; st.ay = -dy / R; }
+  if (t.identifier === cid) { st.cx += (t.clientX - lx) * 0.008; lx = t.clientX; } } }
+const endT = e => { for (const t of e.changedTouches) { if (t.identifier === sid) { sid = null; st.ax = st.ay = 0; knob.style.transform = ''; } if (t.identifier === cid) cid = null; } };
+addEventListener('touchend', endT); addEventListener('touchcancel', endT);
+for (const b of document.querySelectorAll('.b')) { const bit = +b.dataset.b;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); st.btn |= bit; b.classList.add('on'); navigator.vibrate?.(8); send(); });
+  const up = () => { st.btn &= ~bit; b.classList.remove('on'); send(); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }
+addEventListener('pagehide', () => { try { conn && conn.send({ t: 'bye' }); } catch (e) {} });
+</script>
+</body>
+</html>
